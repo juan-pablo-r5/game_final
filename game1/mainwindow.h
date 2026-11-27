@@ -12,6 +12,7 @@
 #include <QPixmap>
 #include <QRect>
 #include <QSet>
+#include <QStringList>
 #include <QTimer>
 
 QT_BEGIN_NAMESPACE
@@ -64,6 +65,13 @@ private:
     QRect rectBotonVolverSeleccion() const;
     void confirmarSeleccionNivel(int numeroNivel);
 
+    // Pantallas de Ganaste y Perdiste
+    void dibujarPantallaFinNivel(QPainter &painter, bool victoria);
+    void dibujarPantallaDerrota(QPainter &painter);
+    QStringList opcionesFinNivel(bool victoria) const;
+    QRect rectBotonFinNivel(int indice, int totalOpciones) const;
+    void ejecutarOpcionFinNivel(int indice);
+
     Ui::MainWindow *ui;
     QTimer m_timer;
     QSet<int> m_teclasActivas;
@@ -74,12 +82,16 @@ private:
     PantallaJuego m_pantalla = PantallaJuego::MenuInicio;
     QPixmap m_fondoInicio;
     QPixmap m_fondoSeleccionNivel;
+    QPixmap m_fondoDerrota;
 
-    int m_opcionInicioSeleccionada = 0; // 0: Jugar, 1: Seleccionar Nivel, 2: Salir
-    int m_nivelSeleccionado = 1;        // 1 o 2 (0 si esta resaltado "Volver al inicio")
+    int m_opcionInicioSeleccionada = 0;
+    int m_nivelSeleccionado = 1;
+    int m_opcionFinSeleccionada = 0;
 
     int m_nivelActual = 1;
     int m_puntuacion = 0;
+    int m_puntuacionAntesNivel = 0;
+    int m_puntosUltimoNivel = 0;
 };
 
 #endif // MAINWINDOW_H
