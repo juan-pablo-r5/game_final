@@ -2,6 +2,7 @@
 #define ESCENABASE_H
 
 #include "escenario.h"
+#include "spiderman.h"
 #include "spritesheet.h"
 #include <QPainter>
 #include <QPixmap>
@@ -18,7 +19,8 @@ enum class EstadoNivel {
 class EscenaBase
 {
 public:
-    virtual ~EscenaBase() = default;
+    EscenaBase();
+    virtual ~EscenaBase();
 
     virtual void inicializar() = 0;
     virtual void actualizar(double dt, const QSet<int> &teclasActivas, int anchoMundoVisible, int altoVentana) = 0;
@@ -47,6 +49,8 @@ protected:
     Escenario m_escenario;
     EstadoNivel m_estado = EstadoNivel::Jugando;
     int m_puntosGanados = 0;
+
+    SpiderMan *m_spider = nullptr;
 
     double m_spiderX = 100.0;
     double m_spiderY = 50.0;
