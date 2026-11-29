@@ -1,10 +1,16 @@
 <RCC>
     <qresource prefix="/sprites">
-        <file>ciudadanos.jpg</file>
+        <file>ciudadano1.png</file>
+        <file>ciudadano2.png</file>
+        <file>ciudadano3.png</file>
         <file>enemigos.jpg</file>
         <file>spider.jpg</file>
         <file>llamas.jpg</file>
         <file>enemigo1.png</file>
+        <file>assets/BogotaEnLlamas.jpg</file>
+        <file>assets/perdiste.jpg</file>
+        <file>assets/seleccion_nivel.jpg</file>
+        <file>assets/ganaste.jpg</file>
     </qresource>
     <qresource prefix="/sounds">
         <file>ataque.mp3</file>
