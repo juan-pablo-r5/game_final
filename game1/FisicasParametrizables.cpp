@@ -1,4 +1,4 @@
-#include "fisicas.h"
+#include "FisicasParametrizables.h"
 #include <QtMath>
 
 void FisicasParametrizables::avanzarMovimientoParabolico(double &x, double &y,

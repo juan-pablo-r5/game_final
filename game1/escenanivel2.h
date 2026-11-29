@@ -2,13 +2,101 @@
 #define ESCENANIVEL2_H
 
 #include "escenabase.h"
-#include "spritesheet.h"
-#include "fisicas.h"
 #include "entidadbase.h"
-#include <QMediaPlayer>
+#include "FisicasParametrizables.h"
+#include "spritesheet.h"
 #include <QAudioOutput>
+#include <QMediaPlayer>
 #include <QPixmap>
+#include <QRectF>
 #include <QVector>
+#include <QtGlobal>
+
+enum class EstadoAgente {
+    Patrulla,
+    PerseguirSpider
+};
+
+class EnemigoAgente : public EntidadBase
+{
+public:
+    EnemigoAgente()
+        : EntidadBase(200.0, 50.0, 1.0, 2)
+    {
+    }
+
+    void actualizarLogica(double dt) override
+    {
+        if (m_tiempoRespawn > 0.0) {
+            m_tiempoRespawn = qMax(0.0, m_tiempoRespawn - dt);
+        }
+        if (m_tiempoRalentizado > 0.0) {
+            m_tiempoRalentizado = qMax(0.0, m_tiempoRalentizado - dt);
+        }
+    }
+
+    void recibirDano(int cantidad) override
+    {
+        EntidadBase::recibirDano(cantidad);
+        m_golpesRecibidos += cantidad;
+        if (!m_activa) {
+            m_tiempoRespawn = 3.0;
+        }
+    }
+
+    void reiniciarVida(int vida = 2)
+    {
+        m_vida = vida;
+        m_activa = (m_vida > 0);
+    }
+
+    int ancho() const { return m_ancho; }
+    int alto() const { return m_alto; }
+    int golpesRecibidos() const { return m_golpesRecibidos; }
+    double tiempoRalentizado() const { return m_tiempoRalentizado; }
+    bool estaEnSuelo() const { return m_enSuelo; }
+    bool mirandoIzquierda() const { return m_mirandoIzquierda; }
+    int dirPatrulla() const { return m_dirPatrulla; }
+    double tiempoRespawn() const { return m_tiempoRespawn; }
+    const QPixmap& frame() const { return m_frame; }
+    EstadoAgente estado() const { return m_estado; }
+    int vecesImpactadoHistorial() const { return m_vecesImpactadoHistorial; }
+    int vecesEliminadoHistorial() const { return m_vecesEliminadoHistorial; }
+    double bonusVelocidadAprendida() const { return m_bonusVelocidadAprendida; }
+    double bonusAlertaAprendido() const { return m_bonusAlertaAprendido; }
+
+    void setTamano(int ancho, int alto) { m_ancho = ancho; m_alto = alto; }
+    void setGolpesRecibidos(int golpes) { m_golpesRecibidos = golpes; }
+    void setTiempoRalentizado(double t) { m_tiempoRalentizado = t; }
+    void setEnSuelo(bool enSuelo) { m_enSuelo = enSuelo; }
+    void setMirandoIzquierda(bool izq) { m_mirandoIzquierda = izq; }
+    void setDirPatrulla(int dir) { m_dirPatrulla = dir; }
+    void invertirPatrulla() { m_dirPatrulla *= -1; }
+    void setTiempoRespawn(double t) { m_tiempoRespawn = t; }
+    void setFrame(const QPixmap &pix) { m_frame = pix; }
+    void setEstado(EstadoAgente est) { m_estado = est; }
+    void registrarImpactoHistorial() { ++m_vecesImpactadoHistorial; }
+    void registrarEliminacionHistorial() { ++m_vecesEliminadoHistorial; }
+    void setBonusVelocidadAprendida(double b) { m_bonusVelocidadAprendida = b; }
+    void setBonusAlertaAprendido(double b) { m_bonusAlertaAprendido = b; }
+
+private:
+    int m_ancho = 36;
+    int m_alto = 54;
+    int m_golpesRecibidos = 0;
+    double m_tiempoRalentizado = 0.0;
+    bool m_enSuelo = false;
+    bool m_mirandoIzquierda = true;
+    int m_dirPatrulla = -1;
+    double m_tiempoRespawn = 0.0;
+    QPixmap m_frame;
+    EstadoAgente m_estado = EstadoAgente::Patrulla;
+
+    int m_vecesImpactadoHistorial = 0;
+    int m_vecesEliminadoHistorial = 0;
+    double m_bonusVelocidadAprendida = 0.0;
+    double m_bonusAlertaAprendido = 0.0;
+};
 
 class EscenaNivel2 : public EscenaBase
 {
@@ -26,11 +114,6 @@ public:
     QString nombreNivel() const override { return "Nivel 2: Defensa del Palacio"; }
 
 private:
-    enum class EstadoAgente {
-        Patrulla,
-        PerseguirSpider
-    };
-
     struct PercepcionAgente {
         double distanciaSpider = 0.0;
         bool spiderEnRango = false;
@@ -42,54 +125,6 @@ private:
         bool enBordeDerecho = false;
     };
 
-    struct EnemigoAgente : public EntidadBase
-    {
-        EnemigoAgente()
-            : EntidadBase(200.0, 50.0, 1.0, 2)
-        {
-        }
-
-        void actualizarLogica(double dt) override
-        {
-            if (tiempoRespawn > 0.0) {
-                tiempoRespawn = qMax(0.0, tiempoRespawn - dt);
-            }
-            if (tiempoRalentizado > 0.0) {
-                tiempoRalentizado = qMax(0.0, tiempoRalentizado - dt);
-            }
-        }
-
-        void recibirDano(int cantidad) override
-        {
-            EntidadBase::recibirDano(cantidad);
-            golpesRecibidos += cantidad;
-            if (!m_activa) {
-                tiempoRespawn = 3.0;
-            }
-        }
-        void reiniciarVida(int vida = 2)
-        {
-            m_vida = vida;
-            m_activa = (m_vida > 0);
-        }
-
-        int ancho = 36;
-        int alto = 54;
-        int golpesRecibidos = 0;
-        double tiempoRalentizado = 0.0;
-        bool enSuelo = false;
-        bool mirandoIzquierda = true;
-        int dirPatrulla = -1;
-        double tiempoRespawn = 0.0;
-        QPixmap frame;
-        EstadoAgente estado = EstadoAgente::Patrulla;
-
-        // Memoria persistente de aprendizaje entre reapariciones
-        int vecesImpactadoHistorial = 0;
-        int vecesEliminadoHistorial = 0;
-        double bonusVelocidadAprendida = 0.0;
-        double bonusAlertaAprendido = 0.0;
-    };
     struct TelaranaProyectil {
         double x = 0.0;
         double y = 0.0;

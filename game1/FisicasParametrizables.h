@@ -1,5 +1,5 @@
-#ifndef FISICAS_H
-#define FISICAS_H
+#ifndef FISICASPARAMETRIZABLES_H
+#define FISICASPARAMETRIZABLES_H
 
 #include <QPointF>
 
@@ -29,4 +29,4 @@ public:
                                              double masaObjeto);
 };
 
-#endif // FISICAS_H
+#endif // FISICASPARAMETRIZABLES_H

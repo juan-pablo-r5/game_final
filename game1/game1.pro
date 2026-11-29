@@ -8,11 +8,11 @@ CONFIG += c++17
 #DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
 
 SOURCES += \
+    FisicasParametrizables.cpp \
     entidadbase.cpp \
     escenabase.cpp \
     escenanivel1.cpp \
     escenanivel2.cpp \
-    fisicas.cpp \
     main.cpp \
     mainwindow.cpp \
     spiderman.cpp \
@@ -20,11 +20,11 @@ SOURCES += \
     spritesheet.cpp
 
 HEADERS += \
+    FisicasParametrizables.h \
     entidadbase.h \
     escenabase.h \
     escenanivel1.h \
     escenanivel2.h \
-    fisicas.h \
     mainwindow.h \
     spiderman.h \
     escenario.h \

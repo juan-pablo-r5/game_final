@@ -6,6 +6,7 @@
 #include <QPainter>
 #include <QPen>
 #include <QRectF>
+#include <QTransform>
 #include <QtMath>
 #include <stdexcept>
 
@@ -79,17 +80,6 @@ void EscenaNivel2::inicializarSpriteTelarana()
             }
         }
     }
-    if (!m_sonidoAtaque) {
-        m_sonidoAtaque = new QMediaPlayer();
-        m_audioAtaque = new QAudioOutput();
-        m_sonidoAtaque->setAudioOutput(m_audioAtaque);
-        m_sonidoAtaque->setSource(QUrl("qrc:/sounds/ataque.mp3"));
-        m_audioAtaque->setVolume(0.75f);
-        QObject::connect(m_sonidoAtaque, &QMediaPlayer::errorOccurred,
-                         [](QMediaPlayer::Error error, const QString &errorString) {
-                             qWarning() << "Error QMediaPlayer ataque:" << error << errorString;
-                         });
-    }
 
     m_spriteTelarana = QPixmap::fromImage(img);
     m_tieneSpriteTelaranaValido = !m_spriteTelarana.isNull();
@@ -104,29 +94,29 @@ void EscenaNivel2::spawnEnemigo(int indice, double posXInicial)
     EnemigoAgente &e = m_enemigos[indice];
     e.setActiva(true);
     e.reiniciarVida(2);
-    e.golpesRecibidos = 0;
-    e.tiempoRalentizado = 0.0;
+    e.setGolpesRecibidos(0);
+    e.setTiempoRalentizado(0.0);
 
     const double xAjustada = qBound(
         40.0,
         posXInicial,
-        static_cast<double>(qMax(60, m_escenario.ancho() - e.ancho - 20)));
+        static_cast<double>(qMax(60, m_escenario.ancho() - e.ancho() - 20)));
     e.setPosicion(xAjustada, 50.0);
     e.setVelocidad(0.0, 0.0);
-    e.enSuelo = false;
-    e.dirPatrulla = (e.getX() >= m_spiderX) ? -1 : 1;
-    e.mirandoIzquierda = (e.dirPatrulla < 0);
-    e.tiempoRespawn = 0.0;
-    e.estado = EstadoAgente::Patrulla;
+    e.setEnSuelo(false);
+    e.setDirPatrulla((e.getX() >= m_spiderX) ? -1 : 1);
+    e.setMirandoIzquierda(e.dirPatrulla() < 0);
+    e.setTiempoRespawn(0.0);
+    e.setEstado(EstadoAgente::Patrulla);
 
     if (m_spriteEnemigo) {
-        e.frame = m_spriteEnemigo->obtenerCuadroAnimado(0, e.mirandoIzquierda);
+        e.setFrame(m_spriteEnemigo->obtenerCuadroAnimado(0, e.mirandoIzquierda()));
     }
 
     if (!m_spriteBaseEnemigo.isNull()) {
-        e.frame = !e.mirandoIzquierda
-                      ? m_spriteBaseEnemigo.transformed(QTransform().scale(-1.0, 1.0))
-                      : m_spriteBaseEnemigo;
+        e.setFrame(!e.mirandoIzquierda()
+                       ? m_spriteBaseEnemigo.transformed(QTransform().scale(-1.0, 1.0))
+                       : m_spriteBaseEnemigo);
     }
 }
 
@@ -155,7 +145,7 @@ void EscenaNivel2::inicializarEnemigos(int cantidadTotal)
         spawnEnemigo(i, xSpawn);
         if (i >= m_maxEnemigosActivos) {
             m_enemigos[i].setActiva(false);
-            m_enemigos[i].tiempoRespawn = 2.0 + i * 2.5;
+            m_enemigos[i].setTiempoRespawn(2.0 + i * 2.5);
         }
     }
 }
@@ -180,7 +170,7 @@ void EscenaNivel2::gestionarOleadasEnemigos(double dt)
 
     if (vivosActuales < m_maxEnemigosActivos && m_cooldownSpawnExtra <= 0.0) {
         for (int i = 0; i < m_enemigos.size(); ++i) {
-            if (!m_enemigos[i].estaActiva() && m_enemigos[i].tiempoRespawn <= 0.0) {
+            if (!m_enemigos[i].estaActiva() && m_enemigos[i].tiempoRespawn() <= 0.0) {
                 const double offsetSpawn = (i % 2 == 0)
                                                ? static_cast<double>(m_escenario.ancho() - 120)
                                                : static_cast<double>(m_escenario.ancho() * 0.72);
@@ -227,6 +217,7 @@ void EscenaNivel2::dispararTelarana()
 
     m_telaranas.append(web);
 }
+
 void EscenaNivel2::actualizarTelaranas(double dt)
 {
     if (m_cooldownDisparo > 0.0) {
@@ -241,7 +232,6 @@ void EscenaNivel2::actualizarTelaranas(double dt)
             continue;
         }
 
-        // Fisica balistica centralizada de la telarana
         w.tiempoVida -= dt;
         FisicasParametrizables::avanzarMovimientoParabolico(
             w.x, w.y, w.vx, w.vy, gravedadTelarana, dt);
@@ -261,7 +251,6 @@ void EscenaNivel2::actualizarTelaranas(double dt)
             continue;
         }
 
-        // Impacto contra enemigo: 1er disparo ralentiza + aplica friccion; 2do disparo elimina
         const QRectF rectWeb(w.x, w.y, w.ancho, w.alto);
         const QPointF centroImpacto(w.x + w.ancho * 0.5, w.y + w.alto * 0.5);
 
@@ -270,27 +259,27 @@ void EscenaNivel2::actualizarTelaranas(double dt)
             if (!e.estaActiva()) {
                 continue;
             }
-            const QRectF rectEnemigo(e.getX(), e.getY(), e.ancho, e.alto);
+            const QRectF rectEnemigo(e.getX(), e.getY(), e.ancho(), e.alto());
             if (rectWeb.intersects(rectEnemigo)) {
                 w.activa = false;
 
-                const QPointF centroEnemigo(e.getX() + e.ancho * 0.5, e.getY() + e.alto * 0.5);
+                const QPointF centroEnemigo(e.getX() + e.ancho() * 0.5, e.getY() + e.alto() * 0.5);
                 const QPointF impulso = FisicasParametrizables::calcularImpulsoOndaChoque(
                     centroImpacto,
                     centroEnemigo,
-                    120.0,        // radioMaximo
-                    480.0,        // intensidadMaxima
-                    e.getMasa()   // masa heredada de EntidadBase
+                    120.0,
+                    480.0,
+                    e.getMasa()
                     );
 
                 const double limiteDer = static_cast<double>(
-                    qMax(0, m_escenario.ancho() - e.ancho));
+                    qMax(0, m_escenario.ancho() - e.ancho()));
                 const double nuevaX = qBound(0.0, e.getX() + impulso.x() * 0.08, limiteDer);
                 double nuevaY = e.getY();
                 double nuevoVy = e.getVy();
-                if (e.enSuelo && impulso.y() < -35.0) {
+                if (e.estaEnSuelo() && impulso.y() < -35.0) {
                     nuevoVy = impulso.y() * 0.45;
-                    e.enSuelo = false;
+                    e.setEnSuelo(false);
                 }
                 e.setPosicion(nuevaX, nuevaY);
 
@@ -301,8 +290,7 @@ void EscenaNivel2::actualizarTelaranas(double dt)
                     m_puntosGanados += 150;
                     aprenderAgente(e, true, true);
                 } else {
-                    // Primera colision de la telarana: aplica friccion y ralentizacion al enemigo
-                    e.tiempoRalentizado = 2.2;
+                    e.setTiempoRalentizado(2.2);
                     double vxFrenada = FisicasParametrizables::calcularVelocidadRalentizada(
                         e.getVx(), 0.40, e.getVx(), 18.0, qMax(dt, 0.016));
                     FisicasParametrizables::aplicarFriccionLineal(
@@ -326,15 +314,15 @@ void EscenaNivel2::actualizarTelaranas(double dt)
 void EscenaNivel2::aprenderAgente(EnemigoAgente &e, bool fueImpactado, bool fueEliminado)
 {
     if (fueImpactado) {
-        e.vecesImpactadoHistorial += 1;
-        e.bonusVelocidadAprendida = qMin(42.0, e.bonusVelocidadAprendida + 6.0);
-        e.bonusAlertaAprendido = qMin(90.0, e.bonusAlertaAprendido + 15.0);
+        e.registrarImpactoHistorial();
+        e.setBonusVelocidadAprendida(qMin(42.0, e.bonusVelocidadAprendida() + 6.0));
+        e.setBonusAlertaAprendido(qMin(90.0, e.bonusAlertaAprendido() + 15.0));
     }
 
     if (fueEliminado) {
-        e.vecesEliminadoHistorial += 1;
-        e.bonusVelocidadAprendida = qMin(42.0, e.bonusVelocidadAprendida + 8.0);
-        e.bonusAlertaAprendido = qMin(90.0, e.bonusAlertaAprendido + 15.0);
+        e.registrarEliminacionHistorial();
+        e.setBonusVelocidadAprendida(qMin(42.0, e.bonusVelocidadAprendida() + 8.0));
+        e.setBonusAlertaAprendido(qMin(90.0, e.bonusAlertaAprendido() + 15.0));
     }
 }
 
@@ -344,13 +332,13 @@ EscenaNivel2::PercepcionAgente EscenaNivel2::percibirAgente(
     double radioAlertaEfectivo) const
 {
     PercepcionAgente p;
-    const double limiteDer = static_cast<double>(qMax(0, m_escenario.ancho() - e.ancho));
-    const QRectF rectEnemigo(e.getX(), e.getY(), e.ancho, e.alto);
+    const double limiteDer = static_cast<double>(qMax(0, m_escenario.ancho() - e.ancho()));
+    const QRectF rectEnemigo(e.getX(), e.getY(), e.ancho(), e.alto());
 
     p.distanciaSpider = qAbs(m_spiderX - e.getX());
     p.spiderEnRango = (p.distanciaSpider <= radioAlertaEfectivo);
     p.spiderAsuIzquierda = (m_spiderX < e.getX() - 6.0);
-    p.estaRalentizado = (e.tiempoRalentizado > 0.0);
+    p.estaRalentizado = (e.tiempoRalentizado() > 0.0);
     p.cercaDelPalacio = (e.getX() <= 120.0);
     p.colisionaConSpider = rectSpider.intersects(rectEnemigo);
     p.enBordeIzquierdo = (e.getX() <= 15.0);
@@ -371,10 +359,10 @@ void EscenaNivel2::razonarAgente(
 
     const double velocidadBase = 145.0;
     const double factorVelocidad = percepcion.estaRalentizado ? 0.40 : 1.0;
-    velSalida = (velocidadBase + idx * 14.0 + e.bonusVelocidadAprendida) * factorVelocidad;
+    velSalida = (velocidadBase + idx * 14.0 + e.bonusVelocidadAprendida()) * factorVelocidad;
 
     if (percepcion.spiderEnRango) {
-        e.estado = EstadoAgente::PerseguirSpider;
+        e.setEstado(EstadoAgente::PerseguirSpider);
         if (percepcion.spiderAsuIzquierda) {
             dirXSalida = -1.0;
         } else if (m_spiderX > e.getX() + 6.0) {
@@ -383,11 +371,11 @@ void EscenaNivel2::razonarAgente(
             dirXSalida = 0.0;
         }
     } else {
-        e.estado = EstadoAgente::Patrulla;
+        e.setEstado(EstadoAgente::Patrulla);
         if (percepcion.enBordeIzquierdo || percepcion.enBordeDerecho) {
-            e.dirPatrulla *= -1;
+            e.invertirPatrulla();
         }
-        dirXSalida = static_cast<double>(e.dirPatrulla);
+        dirXSalida = static_cast<double>(e.dirPatrulla());
     }
 }
 
@@ -404,7 +392,7 @@ void EscenaNivel2::actuarAgente(
 
     const double gravedad = 980.0;
     const double maxVelocidadCaida = 750.0;
-    const double limiteDer = static_cast<double>(qMax(0, m_escenario.ancho() - e.ancho));
+    const double limiteDer = static_cast<double>(qMax(0, m_escenario.ancho() - e.ancho()));
 
     const double vxCalculada = dirX * velDeseada;
     double vyCalculada = qMin(maxVelocidadCaida, e.getVy() + gravedad * dt);
@@ -413,7 +401,6 @@ void EscenaNivel2::actuarAgente(
     double posXActual = e.getX();
     double posYActual = e.getY();
 
-    // Movimiento horizontal con fisica centralizada por sub-pasos y validacion de paredes
     const double despTotalX = e.getVx() * dt;
     const int pasosX = qMax(1, static_cast<int>(qCeil(qAbs(despTotalX) / 2.0)));
     const double dtPasoX = dt / pasosX;
@@ -430,12 +417,12 @@ void EscenaNivel2::actuarAgente(
         candX = qBound(0.0, candX, limiteDer);
 
         const int xCheck = (e.getVx() > 0.0)
-                               ? static_cast<int>(candX + e.ancho)
+                               ? static_cast<int>(candX + e.ancho())
                                : static_cast<int>(candX);
 
         const int yTop = static_cast<int>(posYActual + 4);
-        const int yMid = static_cast<int>(posYActual + e.alto * 0.5);
-        const int yBot = static_cast<int>(posYActual + e.alto - 4);
+        const int yMid = static_cast<int>(posYActual + e.alto() * 0.5);
+        const int yBot = static_cast<int>(posYActual + e.alto() - 4);
 
         const bool golpeaPared = (e.getVx() != 0.0) && (
                                      m_escenario.esPared(xCheck, yTop) ||
@@ -451,15 +438,14 @@ void EscenaNivel2::actuarAgente(
         posXActual = candX;
     }
 
-    if (e.estado == EstadoAgente::Patrulla && chocoPared) {
-        e.dirPatrulla *= -1;
+    if (e.estado() == EstadoAgente::Patrulla && chocoPared) {
+        e.invertirPatrulla();
     }
 
-    // Gravedad y movimiento vertical con fisica centralizada por sub-pasos
     const double despTotalY = e.getVy() * dt;
     const int pasosY = qMax(1, static_cast<int>(qCeil(qAbs(despTotalY) / 2.0)));
     const double dtPasoY = dt / pasosY;
-    e.enSuelo = false;
+    e.setEnSuelo(false);
 
     for (int i = 0; i < pasosY; ++i) {
         double candX = posXActual;
@@ -471,10 +457,10 @@ void EscenaNivel2::actuarAgente(
             candX, candY, candVx, candVy, 0.0, dtPasoY);
 
         if (e.getVy() >= 0.0) {
-            const int pieY = static_cast<int>(candY + e.alto);
+            const int pieY = static_cast<int>(candY + e.alto());
             const int xPieIzq = static_cast<int>(posXActual + 6);
-            const int xPieCentro = static_cast<int>(posXActual + e.ancho * 0.5);
-            const int xPieDer = static_cast<int>(posXActual + e.ancho - 6);
+            const int xPieCentro = static_cast<int>(posXActual + e.ancho() * 0.5);
+            const int xPieDer = static_cast<int>(posXActual + e.ancho() - 6);
 
             const bool tocaSuelo =
                 m_escenario.esSuelo(xPieIzq, pieY) ||
@@ -483,9 +469,9 @@ void EscenaNivel2::actuarAgente(
                 m_escenario.esPared(xPieCentro, pieY);
 
             if (tocaSuelo) {
-                posYActual = static_cast<double>(pieY - e.alto);
+                posYActual = static_cast<double>(pieY - e.alto());
                 e.setVelocidad(e.getVx(), 0.0);
-                e.enSuelo = true;
+                e.setEnSuelo(true);
                 break;
             }
         }
@@ -499,20 +485,19 @@ void EscenaNivel2::actuarAgente(
         return;
     }
 
-    const bool dirAnterior = e.mirandoIzquierda;
+    const bool dirAnterior = e.mirandoIzquierda();
     if (dirX < -0.01) {
-        e.mirandoIzquierda = true;
+        e.setMirandoIzquierda(true);
     } else if (dirX > 0.01) {
-        e.mirandoIzquierda = false;
+        e.setMirandoIzquierda(false);
     }
 
-    if (!m_spriteBaseEnemigo.isNull() && (e.frame.isNull() || e.mirandoIzquierda != dirAnterior)) {
-        e.frame = !e.mirandoIzquierda
-                      ? m_spriteBaseEnemigo.transformed(QTransform().scale(-1.0, 1.0))
-                      : m_spriteBaseEnemigo;
+    if (!m_spriteBaseEnemigo.isNull() && (e.frame().isNull() || e.mirandoIzquierda() != dirAnterior)) {
+        e.setFrame(!e.mirandoIzquierda()
+                       ? m_spriteBaseEnemigo.transformed(QTransform().scale(-1.0, 1.0))
+                       : m_spriteBaseEnemigo);
     }
 
-    // Interaccion 1: empuje y dano a Spider-Man
     if (percepcion.colisionaConSpider && m_invencibilidadSpider <= 0.0) {
         m_vidasSpider = qMax(0, m_vidasSpider - 1);
         m_invencibilidadSpider = 1.2;
@@ -526,7 +511,6 @@ void EscenaNivel2::actuarAgente(
         }
     }
 
-    // Interaccion 2: dano al Palacio al alcanzar la zona izquierda
     if (percepcion.cercaDelPalacio && m_cooldownDanoPalacio <= 0.0) {
         m_cooldownDanoPalacio = 1.5;
         m_integridadPalacio = qMax(0, m_integridadPalacio - 10);
@@ -561,7 +545,7 @@ void EscenaNivel2::actualizarEnemigos(double dt)
 
         e.actualizarLogica(dt);
 
-        const double radioAlertaEfectivo = radioDeteccionBase + e.bonusAlertaAprendido;
+        const double radioAlertaEfectivo = radioDeteccionBase + e.bonusAlertaAprendido();
         const PercepcionAgente percepcion = percibirAgente(e, rectSpider, radioAlertaEfectivo);
 
         double dirX = 0.0;
@@ -586,19 +570,19 @@ void EscenaNivel2::dibujarEnemigos(QPainter &painter, double escala, int offsetX
 
         const int screenX = offsetX + static_cast<int>((e.getX() - m_camaraX) * escala);
         const int screenY = static_cast<int>(e.getY() * escala);
-        const int screenW = qMax(18, static_cast<int>(e.ancho * escala));
-        const int screenH = qMax(26, static_cast<int>(e.alto * escala));
+        const int screenW = qMax(18, static_cast<int>(e.ancho() * escala));
+        const int screenH = qMax(26, static_cast<int>(e.alto() * escala));
         const QRect destino(screenX, screenY, screenW, screenH);
 
-        if (!e.frame.isNull()) {
-            painter.drawPixmap(destino, e.frame);
-            if (e.tiempoRalentizado > 0.0) {
+        if (!e.frame().isNull()) {
+            painter.drawPixmap(destino, e.frame());
+            if (e.tiempoRalentizado() > 0.0) {
                 painter.save();
                 painter.fillRect(destino, QColor(80, 190, 255, 95));
                 painter.restore();
             }
         } else {
-            painter.setBrush(e.tiempoRalentizado > 0.0 ? QColor(80, 170, 240) : QColor(40, 40, 60));
+            painter.setBrush(e.tiempoRalentizado() > 0.0 ? QColor(80, 170, 240) : QColor(40, 40, 60));
             painter.drawRect(destino);
         }
     }
