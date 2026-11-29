@@ -56,8 +56,8 @@ protected:
     double m_spiderY = 50.0;
     double m_vx = 0.0;
     double m_vy = 0.0;
-    int m_anchoSpider = 26;
-    int m_altoSpider = 40;
+    int m_anchoSpider = 46;
+    int m_altoSpider = 60;
     bool m_enSuelo = false;
     bool m_intentandoMoverse = false;
     bool m_mirandoIzquierda = false;

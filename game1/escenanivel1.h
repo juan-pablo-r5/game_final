@@ -2,14 +2,20 @@
 #define ESCENANIVEL1_H
 
 #include "escenabase.h"
+#include "entidadbase.h"
+#include "spritesheet.h"
+#include <QPixmap>
+#include <QVector>
 
 class EscenaNivel1 : public EscenaBase
 {
 public:
     EscenaNivel1() = default;
+    ~EscenaNivel1() override;
 
     void inicializar() override;
     void actualizar(double dt, const QSet<int> &teclasActivas, int anchoMundoVisible, int altoVentana) override;
+    void dibujar(QPainter &painter, double escala, int offsetX, int anchoMundoVisible, int altoVentana) override;
     void dibujarHUD(QPainter &painter, int anchoVentana, int altoVentana, int puntuacionTotal) const override;
 
     bool tieneScrollHorizontal() const override { return true; }
@@ -17,8 +23,40 @@ public:
     QString nombreNivel() const override { return "Nivel 1: El Bogotazo"; }
 
 private:
+    struct Ciudadano : public EntidadBase
+    {
+        Ciudadano()
+            : EntidadBase(0.0, 60.0, 1.0, 1)
+        {
+        }
+
+        void actualizarLogica(double dt) override
+        {
+            tiempoAnim += dt;
+        }
+
+        int tipoSprite = 0; // 0: ciudadano1, 1: ciudadano2, 2: ciudadano3
+        int ancho = 35;
+        int alto = 50;
+        int dirPatrulla = 1; // 1: derecha, -1: izquierda
+        double velocidadX = 55.0;
+        bool enSuelo = false;
+        double tiempoAnim = 0.0;
+        int indiceFrame = 0;
+        QPixmap frame;
+    };
+
+    void inicializarSpritesCiudadanos();
+    void inicializarCiudadanos();
+    void actualizarCiudadanos(double dt);
+    void dibujarCiudadanos(QPainter &painter, double escala, int offsetX) const;
+
     double m_tiempoRestante = 180.0; // 3 minutos
-    double m_metaX = 0.0;
+    int m_ciudadanosRescatados = 0;
+
+    QVector<SpriteSheet*> m_sheetsCiudadanos;
+    QVector<QVector<QPixmap>> m_framesCiudadanos;
+    QVector<Ciudadano> m_ciudadanos;
 };
 
 #endif // ESCENANIVEL1_H
