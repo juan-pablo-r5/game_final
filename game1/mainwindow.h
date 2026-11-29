@@ -17,6 +17,7 @@
 #include <QTimer>
 #include <QWidget>
 
+
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
 QT_END_NAMESPACE
@@ -38,6 +39,9 @@ protected:
 
 private slots:
     void actualizarJuego();
+public slots:
+    void detenerMusicaMenu();
+    void reproducirMusicaMenu();
 
 private:
     enum class PantallaJuego {
@@ -83,6 +87,8 @@ private:
     QPushButton *m_btnAccion1 = nullptr;
     QPushButton *m_btnAccion2 = nullptr;
     QPushButton *m_btnAccion3 = nullptr;
+    QMediaPlayer *m_musicaMenu = nullptr;
+    QAudioOutput *m_audioMenu = nullptr;
 
     int m_nivelActual = 1;
     int m_puntuacion = 0;

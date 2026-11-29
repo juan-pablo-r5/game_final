@@ -109,7 +109,7 @@ private:
     void actualizarTelaranas(double dt);
     void actualizarEnemigos(double dt);
 
-    // 4 fases explicitas del agente autonomo
+    // 4 fases del agente autonomo
     PercepcionAgente percibirAgente(const EnemigoAgente &e, const QRectF &rectSpider, double radioAlertaEfectivo) const;
     void razonarAgente(int idx, EnemigoAgente &e, const PercepcionAgente &percepcion, double dt, double &dirXSalida, double &velSalida);
     void actuarAgente(int idx, EnemigoAgente &e, const PercepcionAgente &percepcion, const QRectF &rectSpider, double dirX, double velDeseada, double dt);

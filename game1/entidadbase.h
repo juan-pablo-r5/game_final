@@ -4,14 +4,12 @@
 class EntidadBase
 {
 public:
-    EntidadBase(double x = 0.0, double y = 0.0, double masa = 1.0, int vida = 100);
+    EntidadBase(double x = 0.0, double y = 0.0, double masa = 1.0, int vida = 7);
     virtual ~EntidadBase() = default;
 
-    // Interfaz polimórfica propia
     virtual void actualizarLogica(double dt) = 0;
     virtual void recibirDano(int cantidad);
 
-    // Getters y setters
     double getX() const { return m_x; }
     double getY() const { return m_y; }
     double getVx() const { return m_vx; }

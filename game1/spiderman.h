@@ -3,29 +3,19 @@
 
 #include "entidadbase.h"
 #include "spritesheet.h"
-#include <QAudioOutput>
-#include <QGraphicsPixmapItem>
-#include <QGraphicsRectItem>
-#include <QMediaPlayer>
 #include <QObject>
-#include <QRandomGenerator>
+#include <QPixmap>
+#include <QRectF>
 #include <QTimer>
 
-enum class EstadoTemperamento {
-    Normal,
-    EnojonSobrecargado, // +40% vel, x2 alcance red, leve desviacion por 8s
-    PesadoEmpapado     // +gravedad, menor salto/red, inmune al fuego por 12s
-};
-
-class SpiderMan : public QObject, public QGraphicsPixmapItem, public EntidadBase
+class SpiderMan : public QObject, public EntidadBase
 {
     Q_OBJECT
 
 public:
-    explicit SpiderMan(QGraphicsItem *parent = nullptr);
+    explicit SpiderMan(QObject *parent = nullptr);
     ~SpiderMan() override;
 
-    // Implementacion de EntidadBase (herencia propia)
     void actualizarLogica(double dt) override;
     void recibirDano(int cantidad) override;
 
@@ -34,37 +24,21 @@ public:
     void moverDerecha();
     void detenerHorizontal();
     void saltar();
-    double calcularImpulsoDisparoRed(double alcanceBase, double &anguloDesviacionGrados) const;
-    void reproducirSonidoRed();
 
-    // Estados especiales
-    void activarEnojonSobrecargado();
-    void activarPesadoEmpapado();
-    EstadoTemperamento getEstadoTemperamento() const { return m_estado; }
-    bool esInmuneAlFuego() const { return m_estado == EstadoTemperamento::PesadoEmpapado; }
-
-    // Colisiones y camara
-    QRectF getHitboxEscena() const;
-    void actualizarFisicaPlataformas();
+    QPixmap frameActual() const { return m_frameActual; }
+    bool estaEnSuelo() const { return m_enSuelo; }
 
 signals:
-    void estadoCambiado(EstadoTemperamento nuevoEstado);
     void jugadorMurio();
 
 private slots:
     void avanzarAnimacion();
-    void expirarEstadoEspecial();
 
 private:
     SpriteSheet *m_spriteSheet;
-    QGraphicsRectItem *m_hitbox;
     QTimer *m_timerAnimacion;
-    QTimer *m_timerEstado;
+    QPixmap m_frameActual;
 
-    QMediaPlayer *m_sonidoAccion;
-    QAudioOutput *m_salidaAudio;
-
-    EstadoTemperamento m_estado;
     bool m_mirandoDerecha;
     bool m_enSuelo;
     int m_coyoteFrames;
@@ -74,7 +48,6 @@ private:
     double m_gravedadBase;
     double m_impulsoSaltoBase;
 
-    void sincronizarPosicionGrafica();
     QPixmap limpiarFondoVerde(const QPixmap &cuadro) const;
 };
 
