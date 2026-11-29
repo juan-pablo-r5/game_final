@@ -200,7 +200,7 @@ void EscenaNivel1::inicializar()
         m_musicaNivel1->setAudioOutput(m_audioNivel1);
         m_musicaNivel1->setSource(QUrl("qrc:/sounds/nivel1_music.mp3"));
         m_musicaNivel1->setLoops(QMediaPlayer::Infinite);
-        m_audioNivel1->setVolume(0.5f);
+        m_audioNivel1->setVolume(0.55f);
         QObject::connect(m_musicaNivel1, &QMediaPlayer::errorOccurred,
                          [](QMediaPlayer::Error error, const QString &msg) {
                              qWarning() << "Error musica Nivel 1:" << error << msg;

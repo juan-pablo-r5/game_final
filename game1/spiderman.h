@@ -3,19 +3,17 @@
 
 #include "entidadbase.h"
 #include "spritesheet.h"
-#include <QAudioOutput>
-#include <QGraphicsPixmapItem>
-#include <QGraphicsRectItem>
-#include <QMediaPlayer>
 #include <QObject>
+#include <QPixmap>
+#include <QRectF>
 #include <QTimer>
 
-class SpiderMan : public QObject, public QGraphicsPixmapItem, public EntidadBase
+class SpiderMan : public QObject, public EntidadBase
 {
     Q_OBJECT
 
 public:
-    explicit SpiderMan(QGraphicsItem *parent = nullptr);
+    explicit SpiderMan(QObject *parent = nullptr);
     ~SpiderMan() override;
 
     void actualizarLogica(double dt) override;
@@ -26,10 +24,9 @@ public:
     void moverDerecha();
     void detenerHorizontal();
     void saltar();
-    void reproducirSonidoRed();
 
-    QRectF getHitboxEscena() const;
-    void actualizarFisicaPlataformas();
+    QPixmap frameActual() const { return m_frameActual; }
+    bool estaEnSuelo() const { return m_enSuelo; }
 
 signals:
     void jugadorMurio();
@@ -39,11 +36,8 @@ private slots:
 
 private:
     SpriteSheet *m_spriteSheet;
-    QGraphicsRectItem *m_hitbox;
     QTimer *m_timerAnimacion;
-
-    QMediaPlayer *m_sonidoAccion;
-    QAudioOutput *m_salidaAudio;
+    QPixmap m_frameActual;
 
     bool m_mirandoDerecha;
     bool m_enSuelo;
@@ -54,7 +48,6 @@ private:
     double m_gravedadBase;
     double m_impulsoSaltoBase;
 
-    void sincronizarPosicionGrafica();
     QPixmap limpiarFondoVerde(const QPixmap &cuadro) const;
 };
 

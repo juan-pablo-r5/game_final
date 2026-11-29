@@ -7,6 +7,8 @@
 #include "spritesheet.h"
 #include <QPixmap>
 #include <QVector>
+#include <QMediaPlayer>
+#include <QAudioOutput>
 
 class EscenaNivel1 : public EscenaBase
 {

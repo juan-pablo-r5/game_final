@@ -1,30 +1,22 @@
 #include "spiderman.h"
-#include <QBrush>
 #include <QDebug>
-#include <QPen>
+#include <QImage>
 #include <QTransform>
+#include <QtMath>
 #include <stdexcept>
 
-SpiderMan::SpiderMan(QGraphicsItem *parent)
-    : QObject(nullptr)
-    , QGraphicsPixmapItem(parent)
+SpiderMan::SpiderMan(QObject *parent)
+    : QObject(parent)
     , EntidadBase(150.0, 500.0, 1.5, 100)
     , m_spriteSheet(nullptr)
-    , m_hitbox(nullptr)
     , m_timerAnimacion(new QTimer(this))
-    , m_sonidoAccion(new QMediaPlayer(this))
-    , m_salidaAudio(new QAudioOutput(this))
     , m_mirandoDerecha(true)
     , m_enSuelo(false)
     , m_coyoteFrames(0)
-    , m_velocidadBase(4.5)
-    , m_gravedadBase(0.65)
-    , m_impulsoSaltoBase(-14.5)
+    , m_velocidadBase(260.0)
+    , m_gravedadBase(980.0)
+    , m_impulsoSaltoBase(-460.0)
 {
-    m_sonidoAccion->setAudioOutput(m_salidaAudio);
-    m_sonidoAccion->setSource(QUrl("qrc:/sounds/ataque.mp3"));
-    m_salidaAudio->setVolume(0.7);
-
     try {
         m_spriteSheet = new SpriteSheet(":/sprites/spider.jpg", 2);
         m_spriteSheet->configurarTamanoCuadro(32, 40);
@@ -36,14 +28,8 @@ SpiderMan::SpiderMan(QGraphicsItem *parent)
         m_spriteSheet = nullptr;
     }
 
-    m_hitbox = new QGraphicsRectItem(10, 10, 44, 60, this);
-    m_hitbox->setBrush(Qt::NoBrush);
-    m_hitbox->setPen(Qt::NoPen);
-
     connect(m_timerAnimacion, &QTimer::timeout, this, &SpiderMan::avanzarAnimacion);
     m_timerAnimacion->start(90);
-
-    sincronizarPosicionGrafica();
     avanzarAnimacion();
 }
 
@@ -55,48 +41,18 @@ SpiderMan::~SpiderMan()
 
 void SpiderMan::actualizarLogica(double dt)
 {
-    if (!m_activa) return;
+    if (!m_activa || dt <= 0.0) return;
 
     m_x += m_vx * dt;
 
     if (!m_enSuelo) {
         m_vy += m_gravedadBase * dt;
         m_y += m_vy * dt;
-    }
-
-    actualizarFisicaPlataformas();
-    sincronizarPosicionGrafica();
-}
-
-void SpiderMan::actualizarFisicaPlataformas()
-{
-    bool tocoSuelo = false;
-    QList<QGraphicsItem *> itemsColision = m_hitbox->collidingItems();
-
-    for (QGraphicsItem *item : itemsColision) {
-        QString tipo = item->data(0).toString();
-        if (tipo == "plataforma" || tipo == "suelo") {
-            qreal techo = item->sceneBoundingRect().top();
-            qreal baseHitbox = m_hitbox->sceneBoundingRect().bottom();
-
-            if (m_vy >= 0.0 && baseHitbox >= techo - 6.0) {
-                qreal nuevaY = techo - (m_hitbox->rect().top() + m_hitbox->rect().height());
-                m_y = nuevaY;
-                m_vy = 0.0;
-                tocoSuelo = true;
-                break;
-            }
-        }
-    }
-
-    if (tocoSuelo) {
-        m_enSuelo = true;
-        m_coyoteFrames = MAX_COYOTE_FRAMES;
-    } else {
-        m_enSuelo = false;
         if (m_coyoteFrames > 0) {
             --m_coyoteFrames;
         }
+    } else {
+        m_coyoteFrames = MAX_COYOTE_FRAMES;
     }
 }
 
@@ -134,25 +90,6 @@ void SpiderMan::saltar()
     m_vy = m_impulsoSaltoBase;
     m_enSuelo = false;
     m_coyoteFrames = 0;
-    sincronizarPosicionGrafica();
-}
-
-void SpiderMan::reproducirSonidoRed()
-{
-    if (m_sonidoAccion->playbackState() == QMediaPlayer::PlayingState) {
-        m_sonidoAccion->stop();
-    }
-    m_sonidoAccion->play();
-}
-
-QRectF SpiderMan::getHitboxEscena() const
-{
-    return m_hitbox->sceneBoundingRect();
-}
-
-void SpiderMan::sincronizarPosicionGrafica()
-{
-    setPos(m_x, m_y);
 }
 
 void SpiderMan::avanzarAnimacion()
@@ -167,7 +104,7 @@ void SpiderMan::avanzarAnimacion()
     if (!m_mirandoDerecha) {
         cuadro = cuadro.transformed(QTransform().scale(-1, 1));
     }
-    setPixmap(cuadro);
+    m_frameActual = cuadro;
 }
 
 QPixmap SpiderMan::limpiarFondoVerde(const QPixmap &cuadro) const

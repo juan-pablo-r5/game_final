@@ -34,6 +34,18 @@ void EscenaNivel2::inicializar()
     aplicarEmpujeSpider(0.0, 0.0);
     m_telaranas.clear();
 
+    if (!m_sonidoAtaque) {
+        m_sonidoAtaque = new QMediaPlayer();
+        m_audioAtaque = new QAudioOutput();
+        m_sonidoAtaque->setAudioOutput(m_audioAtaque);
+        m_sonidoAtaque->setSource(QUrl("qrc:/sounds/ataque.mp3"));
+        m_audioAtaque->setVolume(0.75f);
+        QObject::connect(m_sonidoAtaque, &QMediaPlayer::errorOccurred,
+                         [](QMediaPlayer::Error error, const QString &errorString) {
+                             qWarning() << "Error QMediaPlayer ataque:" << error << errorString;
+                         });
+    }
+
     if (!m_escenario.cargarNivelPorNumero(2)) {
         throw std::runtime_error("No se pudo cargar el Nivel 2.");
     }
@@ -191,13 +203,13 @@ void EscenaNivel2::dispararTelarana()
     if (m_cooldownDisparo > 0.0 || m_estado != EstadoNivel::Jugando) {
         return;
     }
+
     if (m_sonidoAtaque) {
-        if (m_sonidoAtaque->playbackState() == QMediaPlayer::PlayingState) {
-            m_sonidoAtaque->setPosition(0);
-        } else {
-            m_sonidoAtaque->play();
-        }
+        m_sonidoAtaque->stop();
+        m_sonidoAtaque->setPosition(0);
+        m_sonidoAtaque->play();
     }
+
     m_cooldownDisparo = 0.30;
 
     TelaranaProyectil web;
@@ -215,7 +227,6 @@ void EscenaNivel2::dispararTelarana()
 
     m_telaranas.append(web);
 }
-
 void EscenaNivel2::actualizarTelaranas(double dt)
 {
     if (m_cooldownDisparo > 0.0) {
