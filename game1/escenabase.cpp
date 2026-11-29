@@ -1,6 +1,17 @@
 #include "escenabase.h"
 #include <QtMath>
 
+EscenaBase::EscenaBase()
+    : m_spider(new SpiderMan())
+{
+}
+
+EscenaBase::~EscenaBase()
+{
+    delete m_spider;
+    m_spider = nullptr;
+}
+
 void EscenaBase::asignarSpriteSpider(SpriteSheet *sprite)
 {
     m_spriteSpider = sprite;
@@ -22,17 +33,21 @@ void EscenaBase::posicionarSpiderEnInicio()
     m_knockbackVy = 0.0;
     m_enSuelo = false;
 
-    if (m_escenario.mapaColision().isNull()) {
-        return;
+    if (!m_escenario.mapaColision().isNull()) {
+        const int xPrueba = qBound(0, static_cast<int>(m_spiderX) + 20, m_escenario.ancho() - 1);
+        const int yInicioBusqueda = qMax(0, static_cast<int>(m_spiderY));
+        for (int y = yInicioBusqueda; y < m_escenario.alto(); ++y) {
+            if (m_escenario.esSuelo(xPrueba, y)) {
+                m_spiderY = static_cast<double>(y - m_altoSpider);
+                break;
+            }
+        }
     }
 
-    const int xPrueba = qBound(0, static_cast<int>(m_spiderX) + 20, m_escenario.ancho() - 1);
-    const int yInicioBusqueda = qMax(0, static_cast<int>(m_spiderY));
-    for (int y = yInicioBusqueda; y < m_escenario.alto(); ++y) {
-        if (m_escenario.esSuelo(xPrueba, y)) {
-            m_spiderY = static_cast<double>(y - m_altoSpider);
-            break;
-        }
+    if (m_spider) {
+        m_spider->setActiva(true);
+        m_spider->setPosicion(m_spiderX, m_spiderY);
+        m_spider->setVelocidad(m_vx, m_vy);
     }
 }
 
@@ -57,9 +72,14 @@ void EscenaBase::avanzarSpiderYColisiones(double dt, const QSet<int> &teclasActi
     double dirX = 0.0;
     if (teclasActivas.contains(Qt::Key_A) || teclasActivas.contains(Qt::Key_Left)) {
         dirX -= 1.0;
+        if (m_spider) m_spider->moverIzquierda();
     }
     if (teclasActivas.contains(Qt::Key_D) || teclasActivas.contains(Qt::Key_Right)) {
         dirX += 1.0;
+        if (m_spider) m_spider->moverDerecha();
+    }
+    if (qAbs(dirX) <= 0.01 && m_spider) {
+        m_spider->detenerHorizontal();
     }
 
     m_intentandoMoverse = (qAbs(dirX) > 0.01);
@@ -75,6 +95,7 @@ void EscenaBase::avanzarSpiderYColisiones(double dt, const QSet<int> &teclasActi
                 teclasActivas.contains(Qt::Key_Space)) && m_enSuelo) {
         m_vy = impulsoSalto;
         m_enSuelo = false;
+        if (m_spider) m_spider->saltar();
     }
 
     // 3. Avance horizontal en sub-pasos (maximo 2 px por paso), incluyendo empuje
@@ -160,6 +181,12 @@ void EscenaBase::avanzarSpiderYColisiones(double dt, const QSet<int> &teclasActi
         posicionarSpiderEnInicio();
     }
 
+    // Sincronizar estado resuelto por colisiones hacia la instancia SpiderMan (EntidadBase)
+    if (m_spider) {
+        m_spider->setPosicion(m_spiderX, m_spiderY);
+        m_spider->setVelocidad(m_vx, m_vy);
+    }
+
     actualizarAnimacionSpider(dt, dirX);
 }
 
@@ -225,8 +252,11 @@ void EscenaBase::dibujar(QPainter &painter, double escala, int offsetX, int anch
     const QRect destino(offsetX, 0, anchoDestino, altoVentana);
     painter.drawImage(destino, visual, fuente);
 
-    const int screenX = offsetX + static_cast<int>((m_spiderX - m_camaraX) * escala);
-    const int screenY = static_cast<int>(m_spiderY * escala);
+    const double posX = m_spider ? m_spider->getX() : m_spiderX;
+    const double posY = m_spider ? m_spider->getY() : m_spiderY;
+
+    const int screenX = offsetX + static_cast<int>((posX - m_camaraX) * escala);
+    const int screenY = static_cast<int>(posY * escala);
     const int screenW = qMax(16, static_cast<int>(m_anchoSpider * escala));
     const int screenH = qMax(24, static_cast<int>(m_altoSpider * escala));
 

@@ -47,33 +47,12 @@ bool Escenario::cargarNivelPorNumero(int numeroNivel) {
     const QString subrutaColision = QString("assets/nivel%1/colisiones.png").arg(numeroNivel);
 
     const QString baseDir = QCoreApplication::applicationDirPath();
-    const QStringList candidatosDir = {
-        baseDir,
-        QDir(baseDir).filePath(".."),
-        QDir(baseDir).filePath("../.."),
-        QDir(baseDir).filePath("../../.."),
-        QDir(baseDir).filePath("../../../.."),
-        QDir::currentPath()
-    };
+    QString rutaVisual = QDir(baseDir).filePath(subrutaVisual);
+    QString rutaColision = QDir(baseDir).filePath(subrutaColision);
 
-    QString rutaVisual;
-    QString rutaColision;
-
-    for (const QString &dirStr : candidatosDir) {
-        QDir dir(dirStr);
-        const QString v = QDir::cleanPath(dir.filePath(subrutaVisual));
-        const QString c = QDir::cleanPath(dir.filePath(subrutaColision));
-        if (QFile::exists(v) && QFile::exists(c)) {
-            rutaVisual = v;
-            rutaColision = c;
-            break;
-        }
-    }
-
-    if (rutaVisual.isEmpty() || rutaColision.isEmpty()) {
-        qWarning() << "No se encontraron los archivos en ninguna ruta desde:" << baseDir;
-        qWarning() << "Buscando:" << subrutaVisual << "y" << subrutaColision;
-        return false;
+    if (!QFile::exists(rutaVisual) || !QFile::exists(rutaColision)) {
+        rutaVisual = subrutaVisual;
+        rutaColision = subrutaColision;
     }
 
     if (!cargarNivel(rutaVisual, rutaColision)) {
@@ -81,8 +60,7 @@ bool Escenario::cargarNivelPorNumero(int numeroNivel) {
     }
 
     m_nivelActual = numeroNivel;
-    qDebug() << "Nivel" << m_nivelActual << "cargado desde:" << rutaVisual
-             << "(" << ancho() << "x" << alto() << ")";
+    qDebug() << "Nivel" << m_nivelActual << "cargado (" << ancho() << "x" << alto() << ")";
     return true;
 }
 
