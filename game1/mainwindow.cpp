@@ -31,6 +31,18 @@ MainWindow::MainWindow(QWidget *parent)
     m_puntuacionAntesNivel = 0;
     m_puntosUltimoNivel = 0;
     cambiarPantalla(PantallaJuego::MenuInicio);
+    m_musicaMenu = new QMediaPlayer(this);
+    m_audioMenu = new QAudioOutput(this);
+    m_musicaMenu->setAudioOutput(m_audioMenu);
+    m_musicaMenu->setSource(QUrl("qrc:/sounds/epic.mp3"));
+    m_musicaMenu->setLoops(QMediaPlayer::Infinite);
+    m_audioMenu->setVolume(0.55f);
+    m_musicaMenu->play();
+
+    connect(m_musicaMenu, &QMediaPlayer::errorOccurred,
+            [](QMediaPlayer::Error error, const QString &msg) {
+                qWarning() << "Error musica menu (epic.mp3):" << error << msg;
+            });
 
     connect(&m_timer, &QTimer::timeout, this, &MainWindow::actualizarJuego);
     m_timer.start(16); // ~60 FPS
@@ -38,6 +50,8 @@ MainWindow::MainWindow(QWidget *parent)
 
 MainWindow::~MainWindow()
 {
+    detenerMusicaMenu();
+
     delete m_escenaActual;
     m_escenaActual = nullptr;
 
@@ -45,6 +59,8 @@ MainWindow::~MainWindow()
     m_spriteSpider = nullptr;
 
     delete ui;
+
+    detenerMusicaMenu();
 }
 
 QPixmap MainWindow::cargarImagenPantalla(const QString &rutaRecurso, const QString &nombreArchivo) const
@@ -285,11 +301,14 @@ void MainWindow::cambiarPantalla(PantallaJuego nuevaPantalla)
     m_teclasActivas.clear();
 
     if (m_pantalla == PantallaJuego::Jugando) {
+        detenerMusicaMenu();
         m_capaUI->hide();
         setFocus();
         update();
         return;
     }
+
+    reproducirMusicaMenu();
 
     m_capaUI->show();
     m_capaUI->raise();
@@ -572,7 +591,19 @@ void MainWindow::keyReleaseEvent(QKeyEvent *event)
     m_teclasActivas.remove(event->key());
     QMainWindow::keyReleaseEvent(event);
 }
+void MainWindow::detenerMusicaMenu()
+{
+    if (m_musicaMenu) {
+        m_musicaMenu->stop();
+    }
+}
 
+void MainWindow::reproducirMusicaMenu()
+{
+    if (m_musicaMenu && m_musicaMenu->playbackState() != QMediaPlayer::PlayingState) {
+        m_musicaMenu->play();
+    }
+}
 void MainWindow::mousePressEvent(QMouseEvent *event)
 {
     if (m_pantalla != PantallaJuego::Jugando || event->button() != Qt::LeftButton || !m_escenaActual) {

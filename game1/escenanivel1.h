@@ -81,6 +81,9 @@ private:
 
     QVector<QPixmap> m_framesLlama;
     QVector<ZonaLlama> m_llamas;
+
+    QMediaPlayer *m_musicaNivel1 = nullptr;
+    QAudioOutput *m_audioNivel1 = nullptr;
 };
 
 #endif // ESCENANIVEL1_H

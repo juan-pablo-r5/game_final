@@ -12,6 +12,15 @@ EscenaNivel1::~EscenaNivel1()
 {
     qDeleteAll(m_sheetsCiudadanos);
     m_sheetsCiudadanos.clear();
+    if (m_musicaNivel1) {
+        m_musicaNivel1->stop();
+        delete m_musicaNivel1;
+        m_musicaNivel1 = nullptr;
+    }
+    if (m_audioNivel1) {
+        delete m_audioNivel1;
+        m_audioNivel1 = nullptr;
+    }
 }
 
 void EscenaNivel1::inicializarSpritesCiudadanos()
@@ -184,6 +193,21 @@ void EscenaNivel1::inicializar()
 
     if (!m_escenario.cargarNivelPorNumero(1)) {
         throw std::runtime_error("No se pudo cargar el Nivel 1.");
+    }
+    if (!m_musicaNivel1) {
+        m_musicaNivel1 = new QMediaPlayer();
+        m_audioNivel1 = new QAudioOutput();
+        m_musicaNivel1->setAudioOutput(m_audioNivel1);
+        m_musicaNivel1->setSource(QUrl("qrc:/sounds/nivel1_music.mp3"));
+        m_musicaNivel1->setLoops(QMediaPlayer::Infinite);
+        m_audioNivel1->setVolume(0.5f);
+        QObject::connect(m_musicaNivel1, &QMediaPlayer::errorOccurred,
+                         [](QMediaPlayer::Error error, const QString &msg) {
+                             qWarning() << "Error musica Nivel 1:" << error << msg;
+                         });
+    }
+    if (m_musicaNivel1->playbackState() != QMediaPlayer::PlayingState) {
+        m_musicaNivel1->play();
     }
 
     posicionarSpiderEnInicio();
