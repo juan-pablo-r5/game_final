@@ -12,10 +12,8 @@ SpiderMan::SpiderMan(QGraphicsItem *parent)
     , m_spriteSheet(nullptr)
     , m_hitbox(nullptr)
     , m_timerAnimacion(new QTimer(this))
-    , m_timerEstado(new QTimer(this))
     , m_sonidoAccion(new QMediaPlayer(this))
     , m_salidaAudio(new QAudioOutput(this))
-    , m_estado(EstadoTemperamento::Normal)
     , m_mirandoDerecha(true)
     , m_enSuelo(false)
     , m_coyoteFrames(0)
@@ -29,7 +27,6 @@ SpiderMan::SpiderMan(QGraphicsItem *parent)
 
     try {
         m_spriteSheet = new SpriteSheet(":/sprites/spider.jpg", 2);
-        // Ajusta ancho/alto del cuadro segun la fila elegida del sprite sheet
         m_spriteSheet->configurarTamanoCuadro(32, 40);
         m_spriteSheet->agregarAnimacion(QRect(0, 0, 128, 40), 4);   // Animacion 0: stand/idle
         m_spriteSheet->agregarAnimacion(QRect(0, 48, 256, 40), 8);  // Animacion 1: running
@@ -42,9 +39,6 @@ SpiderMan::SpiderMan(QGraphicsItem *parent)
     m_hitbox = new QGraphicsRectItem(10, 10, 44, 60, this);
     m_hitbox->setBrush(Qt::NoBrush);
     m_hitbox->setPen(Qt::NoPen);
-
-    m_timerEstado->setSingleShot(true);
-    connect(m_timerEstado, &QTimer::timeout, this, &SpiderMan::expirarEstadoEspecial);
 
     connect(m_timerAnimacion, &QTimer::timeout, this, &SpiderMan::avanzarAnimacion);
     m_timerAnimacion->start(90);
@@ -63,15 +57,10 @@ void SpiderMan::actualizarLogica(double dt)
 {
     if (!m_activa) return;
 
-    double gravedadEfectiva = m_gravedadBase;
-    if (m_estado == EstadoTemperamento::PesadoEmpapado) {
-        gravedadEfectiva *= 1.45;
-    }
-
     m_x += m_vx * dt;
 
     if (!m_enSuelo) {
-        m_vy += gravedadEfectiva * dt;
+        m_vy += m_gravedadBase * dt;
         m_y += m_vy * dt;
     }
 
@@ -124,15 +113,13 @@ void SpiderMan::recibirDano(int cantidad)
 void SpiderMan::moverIzquierda()
 {
     m_mirandoDerecha = false;
-    double factorVel = (m_estado == EstadoTemperamento::EnojonSobrecargado) ? 1.4 : 1.0;
-    m_vx = -m_velocidadBase * factorVel;
+    m_vx = -m_velocidadBase;
 }
 
 void SpiderMan::moverDerecha()
 {
     m_mirandoDerecha = true;
-    double factorVel = (m_estado == EstadoTemperamento::EnojonSobrecargado) ? 1.4 : 1.0;
-    m_vx = m_velocidadBase * factorVel;
+    m_vx = m_velocidadBase;
 }
 
 void SpiderMan::detenerHorizontal()
@@ -144,32 +131,10 @@ void SpiderMan::saltar()
 {
     if (m_coyoteFrames <= 0) return;
 
-    double impulso = m_impulsoSaltoBase;
-    if (m_estado == EstadoTemperamento::PesadoEmpapado) {
-        // Menor tension de salto/red: salto mas corto y pesado
-        impulso *= 0.72;
-    }
-
-    m_vy = impulso;
+    m_vy = m_impulsoSaltoBase;
     m_enSuelo = false;
     m_coyoteFrames = 0;
     sincronizarPosicionGrafica();
-}
-
-double SpiderMan::calcularImpulsoDisparoRed(double alcanceBase, double &anguloDesviacionGrados) const
-{
-    double alcanceFinal = alcanceBase;
-    anguloDesviacionGrados = 0.0;
-
-    if (m_estado == EstadoTemperamento::EnojonSobrecargado) {
-        alcanceFinal *= 2.0; // Alcance duplicado
-        // Leve desviacion aleatoria entre -9 y +9 grados por sobrecarga/estruendo
-        anguloDesviacionGrados = (QRandomGenerator::global()->bounded(19) - 9) * 1.0;
-    } else if (m_estado == EstadoTemperamento::PesadoEmpapado) {
-        alcanceFinal *= 0.75; // Menor tension de red
-    }
-
-    return alcanceFinal;
 }
 
 void SpiderMan::reproducirSonidoRed()
@@ -178,26 +143,6 @@ void SpiderMan::reproducirSonidoRed()
         m_sonidoAccion->stop();
     }
     m_sonidoAccion->play();
-}
-
-void SpiderMan::activarEnojonSobrecargado()
-{
-    m_estado = EstadoTemperamento::EnojonSobrecargado;
-    m_timerEstado->start(8000); // 8 segundos
-    emit estadoCambiado(m_estado);
-}
-
-void SpiderMan::activarPesadoEmpapado()
-{
-    m_estado = EstadoTemperamento::PesadoEmpapado;
-    m_timerEstado->start(12000); // 12 segundos
-    emit estadoCambiado(m_estado);
-}
-
-void SpiderMan::expirarEstadoEspecial()
-{
-    m_estado = EstadoTemperamento::Normal;
-    emit estadoCambiado(m_estado);
 }
 
 QRectF SpiderMan::getHitboxEscena() const
@@ -231,7 +176,6 @@ QPixmap SpiderMan::limpiarFondoVerde(const QPixmap &cuadro) const
     for (int y = 0; y < img.height(); ++y) {
         for (int x = 0; x < img.width(); ++x) {
             QColor c = img.pixelColor(x, y);
-            // Elimina verde chroma key intenso del sprite sheet
             if (c.green() > 170 && c.red() < 110 && c.blue() < 110) {
                 img.setPixelColor(x, y, Qt::transparent);
             }

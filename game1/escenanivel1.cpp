@@ -1,4 +1,5 @@
 #include "escenanivel1.h"
+#include <QColor>
 #include <QDebug>
 #include <QFont>
 #include <QImage>
@@ -99,6 +100,7 @@ void EscenaNivel1::inicializarCiudadanos()
         c.setPosicion(posicionesX[i], 60.0);
         c.dirPatrulla = (i % 2 == 0) ? 1 : -1;
         c.velocidadX = 48.0 + (i % 3) * 10.0;
+        c.velocidadY = 0.0;
         c.indiceFrame = 0;
 
         if (c.tipoSprite < m_framesCiudadanos.size() && !m_framesCiudadanos[c.tipoSprite].isEmpty()) {
@@ -109,11 +111,76 @@ void EscenaNivel1::inicializarCiudadanos()
     }
 }
 
+void EscenaNivel1::inicializarSpritesLlamas()
+{
+    m_framesLlama.clear();
+
+    QImage img(":/sprites/llamas.jpg");
+    if (img.isNull()) {
+        qWarning() << "No se pudo cargar :/sprites/llamas.jpg";
+        return;
+    }
+
+    img = img.convertToFormat(QImage::Format_ARGB32);
+    for (int y = 0; y < img.height(); ++y) {
+        for (int x = 0; x < img.width(); ++x) {
+            const QColor c = img.pixelColor(x, y);
+            // Elimina fondo oscuro/negro manteniendo llamas naranjas/amarillas
+            if (c.red() < 40 && c.green() < 40 && c.blue() < 40) {
+                img.setPixelColor(x, y, Qt::transparent);
+            }
+        }
+    }
+
+    const int mitadAlto = img.height() / 2;
+    if (mitadAlto > 0) {
+        QPixmap frame0 = QPixmap::fromImage(img.copy(0, 0, img.width(), mitadAlto));
+        QPixmap frame1 = QPixmap::fromImage(img.copy(0, mitadAlto, img.width(), img.height() - mitadAlto));
+        if (!frame0.isNull()) m_framesLlama.append(frame0);
+        if (!frame1.isNull()) m_framesLlama.append(frame1);
+    }
+}
+
+void EscenaNivel1::inicializarLlamas()
+{
+    m_llamas.clear();
+    m_tiempoRalentizado = 0.0;
+    m_tiempoAnimLlama = 0.0;
+    m_indiceFrameLlama = 0;
+
+    if (m_escenario.mapaColision().isNull()) {
+        return;
+    }
+
+    const double anchoMapa = static_cast<double>(qMax(800, m_escenario.ancho()));
+    const QVector<double> posicionesX = {
+        anchoMapa * 0.20,
+        anchoMapa * 0.47,
+        anchoMapa * 0.73
+    };
+
+    for (double px : posicionesX) {
+        ZonaLlama llama;
+        llama.x = px;
+        llama.y = 80.0;
+
+        const int xCheck = qBound(0, static_cast<int>(llama.x + llama.ancho * 0.5), m_escenario.ancho() - 1);
+        for (int y = 40; y < m_escenario.alto(); ++y) {
+            if (m_escenario.esSuelo(xCheck, y) || m_escenario.esPared(xCheck, y)) {
+                llama.y = static_cast<double>(y - llama.alto);
+                break;
+            }
+        }
+        m_llamas.append(llama);
+    }
+}
+
 void EscenaNivel1::inicializar()
 {
     m_estado = EstadoNivel::Jugando;
     m_puntosGanados = 0;
     m_tiempoRestante = 180.0;
+    m_ciudadanosRescatados = 0;
 
     if (!m_escenario.cargarNivelPorNumero(1)) {
         throw std::runtime_error("No se pudo cargar el Nivel 1.");
@@ -122,6 +189,8 @@ void EscenaNivel1::inicializar()
     posicionarSpiderEnInicio();
     inicializarSpritesCiudadanos();
     inicializarCiudadanos();
+    inicializarSpritesLlamas();
+    inicializarLlamas();
 }
 
 void EscenaNivel1::actualizarCiudadanos(double dt)
@@ -130,7 +199,9 @@ void EscenaNivel1::actualizarCiudadanos(double dt)
         return;
     }
 
-    const QRectF rectSpider(m_spiderX, m_spiderY, m_anchoSpider, m_altoSpider);
+    const double sx = m_spider ? m_spider->getX() : m_spiderX;
+    const double sy = m_spider ? m_spider->getY() : m_spiderY;
+    const QRectF rectSpider(sx, sy, m_anchoSpider, m_altoSpider);
     const double limiteDer = static_cast<double>(qMax(0, m_escenario.ancho() - 36));
 
     for (Ciudadano &c : m_ciudadanos) {
@@ -141,18 +212,24 @@ void EscenaNivel1::actualizarCiudadanos(double dt)
         c.actualizarLogica(dt);
 
         if (!c.enSuelo) {
-            const double nuevaY = c.getY() + 260.0 * dt;
-            const int pieY = static_cast<int>(nuevaY + c.alto);
-            const int centroX = static_cast<int>(c.getX() + c.ancho * 0.5);
+            double cx = c.getX();
+            double cy = c.getY();
+            double cvx = 0.0;
+            FisicasParametrizables::avanzarMovimientoParabolico(cx, cy, cvx, c.velocidadY, 520.0, dt);
+
+            const int pieY = static_cast<int>(cy + c.alto);
+            const int centroX = static_cast<int>(cx + c.ancho * 0.5);
 
             if (pieY < m_escenario.alto() &&
                 (m_escenario.esSuelo(centroX, pieY) || m_escenario.esPared(centroX, pieY))) {
-                c.setPosicion(c.getX(), static_cast<double>(pieY - c.alto));
+                c.setPosicion(cx, static_cast<double>(pieY - c.alto));
+                c.velocidadY = 0.0;
                 c.enSuelo = true;
             } else {
-                c.setPosicion(c.getX(), nuevaY);
+                c.setPosicion(cx, cy);
             }
         } else {
+            c.velocidadY = 0.0;
             const int centroXActual = static_cast<int>(c.getX() + c.ancho * 0.5);
             const int pieYActual = static_cast<int>(c.getY() + c.alto + 3);
             if (pieYActual < m_escenario.alto() - 10 &&
@@ -202,6 +279,67 @@ void EscenaNivel1::actualizarCiudadanos(double dt)
     }
 }
 
+void EscenaNivel1::actualizarLlamas(double dt)
+{
+    if (!m_framesLlama.isEmpty()) {
+        m_tiempoAnimLlama += dt;
+        if (m_tiempoAnimLlama >= 0.12) {
+            m_tiempoAnimLlama = 0.0;
+            m_indiceFrameLlama = (m_indiceFrameLlama + 1) % m_framesLlama.size();
+        }
+    }
+
+    if (m_tiempoRalentizado > 0.0) {
+        m_tiempoRalentizado = qMax(0.0, m_tiempoRalentizado - dt);
+
+        // Calcula velocidad frenada con friccion/ralentizacion y aplica friccion lineal adicional
+        const double vxRalentizada = FisicasParametrizables::calcularVelocidadRalentizada(
+            m_vx, 0.25, m_vx, 18.0, dt);
+        double vxFinal = vxRalentizada;
+        FisicasParametrizables::aplicarFriccionLineal(vxFinal, 140.0, dt, 15.0);
+
+        m_spiderX += (vxFinal - m_vx) * dt;
+        m_vx = vxFinal;
+        if (m_spider) {
+            m_spider->setPosicion(m_spiderX, m_spiderY);
+            m_spider->setVelocidad(m_vx, m_vy);
+        }
+    }
+
+    const double sx = m_spider ? m_spider->getX() : m_spiderX;
+    const double sy = m_spider ? m_spider->getY() : m_spiderY;
+    const QRectF rectSpider(sx, sy, m_anchoSpider, m_altoSpider);
+    const double centroSpiderX = sx + m_anchoSpider * 0.5;
+    const double centroSpiderY = sy + m_altoSpider * 0.5;
+
+    for (ZonaLlama &llama : m_llamas) {
+        if (llama.cooldown > 0.0) {
+            llama.cooldown = qMax(0.0, llama.cooldown - dt);
+        }
+
+        const QRectF rectLlama(llama.x + 6.0, llama.y + 6.0, llama.ancho - 12.0, llama.alto - 6.0);
+        if (llama.cooldown <= 0.0 && rectSpider.intersects(rectLlama)) {
+            llama.cooldown = 1.25;
+            m_tiempoRalentizado = 2.5;
+
+            if (m_spider) {
+                m_spider->recibirDano(15);
+            }
+
+            const double centroLlamaX = llama.x + llama.ancho * 0.5;
+            const double centroLlamaY = llama.y + llama.alto * 0.5;
+            const double masaSpider = m_spider ? m_spider->getMasa() : 1.5;
+            const QPointF impulso = FisicasParametrizables::calcularImpulsoOndaChoque(
+                QPointF(centroLlamaX, centroLlamaY),
+                QPointF(centroSpiderX, centroSpiderY),
+                110.0,
+                320.0,
+                masaSpider);
+            aplicarEmpujeSpider(impulso.x(), impulso.y() - 96.0);
+        }
+    }
+}
+
 void EscenaNivel1::dibujarCiudadanos(QPainter &painter, double escala, int offsetX) const
 {
     for (const Ciudadano &c : m_ciudadanos) {
@@ -224,9 +362,32 @@ void EscenaNivel1::dibujarCiudadanos(QPainter &painter, double escala, int offse
     }
 }
 
+void EscenaNivel1::dibujarLlamas(QPainter &painter, double escala, int offsetX) const
+{
+    const QPixmap frameActual = (!m_framesLlama.isEmpty() && m_indiceFrameLlama < m_framesLlama.size())
+                                    ? m_framesLlama[m_indiceFrameLlama]
+                                    : QPixmap();
+
+    for (const ZonaLlama &llama : m_llamas) {
+        const int screenX = offsetX + static_cast<int>((llama.x - m_camaraX) * escala);
+        const int screenY = static_cast<int>(llama.y * escala);
+        const int screenW = qMax(20, static_cast<int>(llama.ancho * escala));
+        const int screenH = qMax(18, static_cast<int>(llama.alto * escala));
+        const QRect destino(screenX, screenY, screenW, screenH);
+
+        if (!frameActual.isNull()) {
+            painter.drawPixmap(destino, frameActual);
+        } else {
+            painter.setBrush(QColor(255, 110, 20, 190));
+            painter.drawRect(destino);
+        }
+    }
+}
+
 void EscenaNivel1::dibujar(QPainter &painter, double escala, int offsetX, int anchoMundoVisible, int altoVentana)
 {
     EscenaBase::dibujar(painter, escala, offsetX, anchoMundoVisible, altoVentana);
+    dibujarLlamas(painter, escala, offsetX);
     dibujarCiudadanos(painter, escala, offsetX);
 }
 
@@ -238,19 +399,26 @@ void EscenaNivel1::dibujarHUD(QPainter &painter, int anchoVentana, int altoVenta
     const int totalSeg = static_cast<int>(m_tiempoRestante);
     const int minutos = totalSeg / 60;
     const int segundos = totalSeg % 60;
+    const int vidaSpider = m_spider ? m_spider->getVida() : 100;
 
     painter.setPen(Qt::white);
     painter.setFont(QFont("Arial", 11, QFont::Bold));
     painter.drawText(20, 28,
-                     QString("%1  |  Rescatados: %2 / %3")
+                     QString("%1  |  Rescatados: %2 / %3  |  Vida: %4")
                          .arg(nombreNivel())
                          .arg(m_ciudadanosRescatados)
-                         .arg(m_ciudadanos.size()));
+                         .arg(m_ciudadanos.size())
+                         .arg(vidaSpider));
     painter.drawText(anchoVentana - 360, 28,
                      QString("Puntos: %1  |  Tiempo: %2:%3")
                          .arg(puntuacionTotal + m_puntosGanados)
                          .arg(minutos, 2, 10, QChar('0'))
                          .arg(segundos, 2, 10, QChar('0')));
+
+    if (m_tiempoRalentizado > 0.0) {
+        painter.setPen(QColor(255, 185, 60));
+        painter.drawText(20, 52, QString("RALENTIZADO POR LLAMAS (%1s)").arg(m_tiempoRalentizado, 0, 'f', 1));
+    }
 
     painter.restore();
 }
@@ -266,7 +434,13 @@ void EscenaNivel1::actualizar(double dt, const QSet<int> &teclasActivas, int anc
         return;
     }
 
+    actualizarLlamas(dt);
     actualizarCiudadanos(dt);
+
+    if (m_spider && !m_spider->estaActiva()) {
+        m_estado = EstadoNivel::Derrota;
+        return;
+    }
 
     if (!m_ciudadanos.isEmpty() && m_ciudadanosRescatados >= m_ciudadanos.size()) {
         m_puntosGanados += 300;

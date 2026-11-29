@@ -1,25 +1,6 @@
 #include "fisicas.h"
 #include <QtMath>
 
-void FisicasParametrizables::avanzarPenduloAmortiguado(ParametrosPendulo &p, double dt)
-{
-    if (dt <= 0.0 || p.longitud <= 0.0) return;
-
-    // alpha = -(g / L) * sin(theta) - b * omega
-    double aceleracionAngular = -(p.gravedad / p.longitud) * qSin(p.anguloRad)
-                                - p.amortiguamiento * p.velocidadAngular;
-    p.velocidadAngular += aceleracionAngular * dt;
-    p.anguloRad += p.velocidadAngular * dt;
-}
-
-QPointF FisicasParametrizables::calcularPosicionPendulo(const QPointF &pivote,
-                                                        const ParametrosPendulo &p)
-{
-    double x = pivote.x() + p.longitud * qSin(p.anguloRad);
-    double y = pivote.y() + p.longitud * qCos(p.anguloRad);
-    return QPointF(x, y);
-}
-
 void FisicasParametrizables::avanzarMovimientoParabolico(double &x, double &y,
                                                          double &vx, double &vy,
                                                          double gravedad, double dt)
@@ -31,14 +12,40 @@ void FisicasParametrizables::avanzarMovimientoParabolico(double &x, double &y,
     y += vy * dt;
 }
 
-void FisicasParametrizables::avanzarResorteAmortiguado(ParametrosResorte &r, double dt)
+void FisicasParametrizables::aplicarFriccionLineal(double &velocidad,
+                                                   double coeficienteFriccion,
+                                                   double dt,
+                                                   double umbralMinimo)
 {
-    if (dt <= 0.0 || r.masa <= 0.0) return;
+    if (dt <= 0.0 || coeficienteFriccion <= 0.0) return;
+    if (qAbs(velocidad) <= umbralMinimo) {
+        velocidad = 0.0;
+        return;
+    }
 
-    // m * a = -k * x - c * v
-    double aceleracion = (-r.constanteK * r.desplazamiento - r.amortiguamiento * r.velocidad) / r.masa;
-    r.velocidad += aceleracion * dt;
-    r.desplazamiento += r.velocidad * dt;
+    const double signo = (velocidad > 0.0) ? 1.0 : -1.0;
+    const double magnitud = qAbs(velocidad);
+    const double reduccion = coeficienteFriccion * dt;
+    const double nuevaMagnitud = qMax(0.0, magnitud - reduccion);
+
+    velocidad = (nuevaMagnitud <= umbralMinimo) ? 0.0 : (nuevaMagnitud * signo);
+}
+
+double FisicasParametrizables::calcularVelocidadRalentizada(double velocidadBase,
+                                                            double factorVelocidad,
+                                                            double velocidadActual,
+                                                            double suavizado,
+                                                            double dt)
+{
+    if (dt <= 0.0) return velocidadActual;
+
+    const double velocidadObjetivo = velocidadBase * qBound(0.0, factorVelocidad, 1.5);
+    if (suavizado <= 0.0) {
+        return velocidadObjetivo;
+    }
+
+    const double alpha = qBound(0.0, suavizado * dt, 1.0);
+    return velocidadActual + (velocidadObjetivo - velocidadActual) * alpha;
 }
 
 QPointF FisicasParametrizables::calcularImpulsoOndaChoque(const QPointF &centroExplosion,

@@ -250,7 +250,7 @@ void EscenaNivel2::actualizarTelaranas(double dt)
             continue;
         }
 
-        // Impacto contra enemigo: 1er disparo ralentiza; 2do disparo elimina
+        // Impacto contra enemigo: 1er disparo ralentiza + aplica friccion; 2do disparo elimina
         const QRectF rectWeb(w.x, w.y, w.ancho, w.alto);
         const QPointF centroImpacto(w.x + w.ancho * 0.5, w.y + w.alto * 0.5);
 
@@ -290,8 +290,13 @@ void EscenaNivel2::actualizarTelaranas(double dt)
                     m_puntosGanados += 150;
                     aprenderAgente(e, true, true);
                 } else {
+                    // Primera colision de la telarana: aplica friccion y ralentizacion al enemigo
                     e.tiempoRalentizado = 2.2;
-                    e.setVelocidad(e.getVx() + impulso.x(), nuevoVy);
+                    double vxFrenada = FisicasParametrizables::calcularVelocidadRalentizada(
+                        e.getVx(), 0.40, e.getVx(), 18.0, qMax(dt, 0.016));
+                    FisicasParametrizables::aplicarFriccionLineal(
+                        vxFrenada, 260.0 * e.getMasa(), qMax(dt, 0.016), 8.0);
+                    e.setVelocidad(vxFrenada + impulso.x() * 0.35, nuevoVy);
                     m_puntosGanados += 40;
                     aprenderAgente(e, true, false);
                 }
