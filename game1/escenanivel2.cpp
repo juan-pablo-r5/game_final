@@ -98,7 +98,7 @@ void EscenaNivel2::spawnEnemigo(int indice, double posXInicial)
     e.setTiempoRalentizado(0.0);
 
     const double xAjustada = qBound(
-        40.0,
+        30.0,
         posXInicial,
         static_cast<double>(qMax(60, m_escenario.ancho() - e.ancho() - 20)));
     e.setPosicion(xAjustada, 50.0);
